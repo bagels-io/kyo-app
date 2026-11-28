@@ -66,7 +66,7 @@ Kyo then starts at login; turn that off from the right-click menu.
 You need Xcode (Swift 6).
 
 ```bash
-git clone https://github.com/YucaApp/kyo-app.git
+git clone https://github.com/bagels-io/kyo-app.git
 cd kyo-app
 Scripts/make-signing-cert.sh   # once per Mac, optional but recommended
 Scripts/install.sh             # builds, copies to /Applications, starts it
