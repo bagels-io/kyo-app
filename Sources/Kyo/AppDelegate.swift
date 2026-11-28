@@ -10,12 +10,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Preferences.registerDefaults()
 
         // `--demo` plays a made-up day through every phase in about a minute and a half.
-        // Add `--busy` to pretend a call is in progress and see the quieter reminder.
+        // Add `--busy` to pretend a call is in progress and see the quieter reminder,
+        // or `--evening` for a day whose meetings are all over.
         let arguments = CommandLine.arguments
         let demo = arguments.contains("--demo")
         let busy = demo && arguments.contains("--busy")
+        let evening = demo && arguments.contains("--evening")
         let controller = ReminderController(
-            source: demo ? DemoSource(busy: busy) : CalendarSource(),
+            source: demo ? DemoSource(busy: busy, evening: evening) : CalendarSource(),
             config: demo ? DemoSource.config : nil,
             micIsLive: busy ? { true } : { Microphone.isLive })
         // Demo only: on the real calendar it would write meeting titles to disk.

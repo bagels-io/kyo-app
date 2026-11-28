@@ -19,8 +19,11 @@ final class ReminderController {
     /// When each snoozed meeting's reminder comes back.
     private var snoozed: [String: Date] = [:]
     private lazy var settings = SettingsWindow(source: source) { [weak self] in self?.reload() }
-    /// Meetings the late sound has already played for.
-    private var escalated: Set<String> = []
+    /// The sounds each meeting has already made.
+    private var sounded: [String: Set<SoundCue>] = [:]
+    private let sounds = SoundPlayer()
+    /// Watches for the pointer being flicked across the notch.
+    private var flick = FlickDetector()
     /// When what is remembered about each meeting above can be dropped.
     private var forgetAfter: [String: Date] = [:]
     private var pendingReload: DispatchWorkItem?
@@ -55,7 +58,7 @@ final class ReminderController {
         model.onOpenRow = { [weak self] id in
             guard let self, let meeting = self.meetings.first(where: { $0.id == id }) else { return }
             self.diagnostics?.note("row opened")
-            self.join(meeting)
+            self.join(meeting, withSound: true)
             self.dismiss()
         }
         panel.onOpenSettings = { [weak self] in self?.settings.show() }
@@ -73,6 +76,7 @@ final class ReminderController {
             if !inside { self?.hoverSpent = false }
             self?.update()
         }
+        hover.onMove = { [weak self] point in self?.pointerMoved(to: point) }
         hover.start()
 
         // Timers do not run while asleep, and the clock can jump.
@@ -145,7 +149,7 @@ final class ReminderController {
         guard !finished.isEmpty else { return }
         dismissed = dismissed.filter { !finished.contains($0.meetingID) }
         snoozed = snoozed.filter { !finished.contains($0.key) }
-        escalated.subtract(finished)
+        finished.forEach { sounded[$0] = nil }
         finished.forEach { forgetAfter[$0] = nil }
     }
 
@@ -173,7 +177,7 @@ final class ReminderController {
             state = .closed
         }
         panel.present(state, content: content)
-        soundIfNewlyLate()
+        soundIfNewPhase()
         scheduleTick(from: now, state: state)
         if state != .closed, let diagnostics {
             diagnostics.snapshot(of: panel, readings: readings())
@@ -221,15 +225,16 @@ final class ReminderController {
                 NSWorkspace.shared.open(settings)
             }
         } else if let meeting = showing?.meeting {
-            join(meeting)
+            join(meeting, withSound: true)
         }
         dismiss()
     }
 
     /// Opens a meeting's call: in the service's own app when it has one
     /// installed, otherwise in the browser as the account that was invited.
-    private func join(_ meeting: Meeting) {
+    private func join(_ meeting: Meeting, withSound: Bool = false) {
         guard let url = meeting.joinURL else { return }
+        if withSound { play(.open) }
         if let native = NativeMeetingLink.url(for: url),
             NSWorkspace.shared.urlForApplication(toOpen: native) != nil
         {
@@ -254,6 +259,7 @@ final class ReminderController {
     private func snooze() {
         diagnostics?.note("snoozed")
         guard let showing else { return }
+        play(.snooze)
         snoozed[showing.meeting.id] = Date().addingTimeInterval(
             TimeInterval(Preferences.snoozeSeconds))
         remember(showing.meeting)
@@ -262,14 +268,41 @@ final class ReminderController {
         update()
     }
 
-    private func soundIfNewlyLate() {
+    /// Sounds once when a meeting's reminder reaches a phase that has a sound.
+    private func soundIfNewPhase() {
         // A quiet reminder stays quiet: the user is taken to be in another call.
-        guard let showing, showing.phase == .overdue, !showing.quiet,
-            escalated.insert(showing.meeting.id).inserted
+        guard let showing, !showing.quiet, let cue = SoundCue.cue(entering: showing.phase),
+            sounded[showing.meeting.id, default: []].insert(cue).inserted
         else { return }
         remember(showing.meeting)
-        guard Preferences.lateSound, !isMuted else { return }
-        NSSound(named: "Glass")?.play()
+        play(cue)
+    }
+
+    private func play(_ cue: SoundCue) {
+        // Never into a call the user is in, even on a click.
+        guard Preferences.soundLevel.allows(cue), !(Preferences.quietInCalls && micIsLive())
+        else { return }
+        diagnostics?.note("sound: \(cue)")
+        if !isMuted { sounds.play(cue) }
+    }
+
+    // MARK: Wobble
+
+    /// Flicking the pointer back and forth across the notch wobbles the panel.
+    private func pointerMoved(to point: CGPoint) {
+        let inside = panel.flickZone(containing: point)
+        guard flick.pointer(at: inside ? point.x : nil, time: ProcessInfo.processInfo.systemUptime)
+        else { return }
+        diagnostics?.note("notch flicked")
+        if model.state == .open {
+            model.wobble += 1
+        } else {
+            // Drop the panel first, so there is something to wobble.
+            peek()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                self?.model.wobble += 1
+            }
+        }
     }
 
     // MARK: What the panel says
@@ -339,9 +372,16 @@ final class ReminderController {
                     status: .later, hasCall: tomorrow.joinURL != nil,
                     linkHost: tomorrow.joinURL.flatMap(siteName)))
         }
+        let scene: DayScene? =
+            switch Agenda.progress(of: today) {
+            case .done: .sunset
+            case .free: .horizon
+            case .underway: nil
+            }
         return NotchContent(
-            title: "Today", detail: now.formatted(.dateTime.weekday(.abbreviated).day().month()),
-            agenda: rows)
+            title: scene == .sunset ? "That's today" : "Today",
+            detail: now.formatted(.dateTime.weekday(.abbreviated).day().month()),
+            agenda: rows, scene: scene)
     }
 
     /// "Open" for a call service; for any other site the button says where it goes.

@@ -1,4 +1,5 @@
 import AppKit
+import KyoCore
 import SwiftUI
 
 /// The small settings window, opened from the panel's right-click menu.
@@ -41,7 +42,7 @@ private struct SettingsView: View {
 
     @State private var leadMinutes = Preferences.leadMinutes
     @State private var snoozeSeconds = Preferences.snoozeSeconds
-    @State private var lateSound = Preferences.lateSound
+    @State private var soundLevel = Preferences.soundLevel
     @State private var quietInCalls = Preferences.quietInCalls
     @State private var ignoreUnanswered = Preferences.ignoreUnanswered
     @State private var hidden = Preferences.hiddenCalendars
@@ -59,7 +60,12 @@ private struct SettingsView: View {
                         Text(seconds < 60 ? "\(seconds) seconds" : "\(seconds / 60) min").tag(seconds)
                     }
                 }
-                Toggle("Play a sound when a meeting started a minute ago", isOn: $lateSound)
+                Picker("Sounds", selection: $soundLevel) {
+                    Text("All").tag(SoundLevel.all)
+                    Text("Only when late").tag(SoundLevel.lateOnly)
+                    Text("Off").tag(SoundLevel.off)
+                }
+                .help("All: when the panel drops, when the meeting starts, when you are late, and on Snooze and Open")
                 Toggle("Stay quiet while the microphone is in use", isOn: $quietInCalls)
             }
 
@@ -91,7 +97,7 @@ private struct SettingsView: View {
             onChange()
         }
         .onChange(of: snoozeSeconds) { _, value in Preferences.snoozeSeconds = value }
-        .onChange(of: lateSound) { _, value in Preferences.lateSound = value }
+        .onChange(of: soundLevel) { _, value in Preferences.soundLevel = value }
         .onChange(of: quietInCalls) { _, value in
             Preferences.quietInCalls = value
             onChange()

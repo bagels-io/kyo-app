@@ -20,7 +20,23 @@ public struct AgendaEntry: Equatable, Sendable {
     }
 }
 
+/// How far through the day's meetings the user is.
+public enum DayProgress: Equatable, Sendable {
+    /// No meetings today. All-day events do not count.
+    case free
+    /// Something is on now or still to come.
+    case underway
+    /// Every meeting today is over.
+    case done
+}
+
 public enum Agenda {
+    public static func progress(of entries: [AgendaEntry]) -> DayProgress {
+        let meetings = entries.filter { $0.status != .allDay }
+        if meetings.isEmpty { return .free }
+        return meetings.allSatisfy { $0.status == .past } ? .done : .underway
+    }
+
     /// Cuts the list down to `limit` lines. What has already happened goes
     /// first; if that is not enough, the tail is dropped and counted, and one
     /// line is left free to say how many.

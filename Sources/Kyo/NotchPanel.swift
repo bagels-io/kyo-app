@@ -62,6 +62,13 @@ final class NotchPanelController: NSObject {
     /// Screen rectangle of whatever the panel covers in its current state.
     private(set) var panelZone: CGRect = .zero
 
+    /// Whether `point` is where flicking the pointer wobbles the panel: across
+    /// a notch and a stretch either side of it, or anywhere on the panel.
+    func flickZone(containing point: CGPoint) -> Bool {
+        if target != .closed, panelZone.contains(point) { return true }
+        return notchZones.contains { $0.insetBy(dx: -120, dy: -12).contains(point) }
+    }
+
     init(model: NotchModel) {
         self.model = model
         super.init()

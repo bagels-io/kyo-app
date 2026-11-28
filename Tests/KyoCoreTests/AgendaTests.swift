@@ -58,6 +58,24 @@ import Testing
         #expect(today([]).isEmpty)
     }
 
+    // MARK: How far through the day
+
+    @Test func aDayWithNoMeetingsIsFree() {
+        #expect(Agenda.progress(of: today([])) == .free)
+        // All-day events are not meetings.
+        #expect(Agenda.progress(of: today([allDay("holiday")])) == .free)
+    }
+
+    @Test func aDayWithSomethingStillToComeIsUnderway() {
+        #expect(Agenda.progress(of: today([event("done", inHours: -3), event("later", inHours: 2)])) == .underway)
+        #expect(Agenda.progress(of: today([event("running", inHours: -0.5)])) == .underway)
+    }
+
+    @Test func aDayWhoseMeetingsAreAllOverIsDone() {
+        let entries = today([allDay("holiday"), event("a", inHours: -4), event("b", inHours: -2)])
+        #expect(Agenda.progress(of: entries) == .done)
+    }
+
     // MARK: Fitting the panel
 
     private func entries(_ statuses: [AgendaEntry.Status]) -> [AgendaEntry] {

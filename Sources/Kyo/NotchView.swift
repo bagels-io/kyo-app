@@ -89,6 +89,7 @@ struct NotchView: View {
         .background {
             if late { LateGlow(shape: shape) }
         }
+        .modifier(Wobble(trigger: model.wobble))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
         .animation(.spring(response: 0.42, dampingFraction: 0.8), value: state)
@@ -176,6 +177,12 @@ struct NotchView: View {
             }
             .lineLimit(1)
             .frame(height: AgendaRow.headerHeight)
+
+            if let scene = heading.scene {
+                DaySceneView(scene: scene)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: DayScene.height)
+            }
 
             if rows.isEmpty {
                 Text("Nothing on today")
@@ -305,6 +312,91 @@ struct NotchView: View {
                         bright = true
                     }
                 }
+        }
+    }
+}
+
+/// A jelly wobble, side to side, hung from the top edge.
+private struct Wobble: ViewModifier {
+    let trigger: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content
+        } else {
+            content.keyframeAnimator(initialValue: CGFloat(1), trigger: trigger) { view, stretch in
+                // Wider is also a little shorter, as if squeezed.
+                view.scaleEffect(x: stretch, y: 1 - (stretch - 1) * 0.6, anchor: .top)
+            } keyframes: { _ in
+                SpringKeyframe(1.06, duration: 0.11)
+                SpringKeyframe(0.96, duration: 0.13)
+                SpringKeyframe(1.03, duration: 0.13)
+                SpringKeyframe(0.99, duration: 0.13)
+                SpringKeyframe(1, duration: 0.25)
+            }
+        }
+    }
+}
+
+/// The sun on a horizon line. At sunset it sinks; on a free day it rests half up.
+private struct DaySceneView: View {
+    let scene: DayScene
+    @State private var sunk = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let sun: CGFloat = 28
+    /// From the top of the scene to the horizon.
+    private static let horizon: CGFloat = 28
+    private static let warm = Color(red: 1, green: 0.62, blue: 0.3)
+
+    /// How far the sun's centre sits below the horizon.
+    private var depth: CGFloat {
+        switch scene {
+        case .horizon: 0
+        case .sunset: sunk ? 7 : -7
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Above the horizon: the sun, cut off where it meets it.
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 1, green: 0.84, blue: 0.45), Color(red: 1, green: 0.4, blue: 0.24)],
+                        startPoint: .top, endPoint: .bottom)
+                )
+                .frame(width: Self.sun, height: Self.sun)
+                .shadow(color: Self.warm.opacity(0.55), radius: 7)
+                .offset(y: Self.sun / 2 + depth)
+                .frame(maxWidth: .infinity, maxHeight: Self.horizon, alignment: .bottom)
+                .clipped()
+
+            Rectangle()
+                .fill(
+                    LinearGradient(
+                        colors: [.clear, .white.opacity(0.35), .clear], startPoint: .leading,
+                        endPoint: .trailing)
+                )
+                .frame(width: 240, height: 1)
+
+            // Its reflection on the water, fading as it sinks.
+            VStack(spacing: 3) {
+                Capsule().frame(width: 20, height: 1.5)
+                Capsule().frame(width: 11, height: 1.5)
+            }
+            .foregroundStyle(Self.warm.opacity(sunk ? 0.25 : 0.5))
+            .padding(.top, 4)
+            Spacer(minLength: 0)
+        }
+        .onAppear {
+            guard scene == .sunset else { return }
+            if reduceMotion {
+                sunk = true
+            } else {
+                withAnimation(.easeInOut(duration: 2.6).delay(0.3)) { sunk = true }
+            }
         }
     }
 }

@@ -114,6 +114,7 @@ final class CalendarSource: MeetingSource {
 /// schedule: nudge at 5s, pill at 25s, stay at 40s, countdown at 50s, start at
 /// 65s, late at 73s, gone at 85s. With `busy`, another call runs right up to
 /// it and the app is told the microphone is live, so the reminder is quiet.
+/// With `evening`, every meeting is already over, to see the day's end.
 @MainActor
 final class DemoSource: MeetingSource {
     static let config = ReminderConfig(
@@ -122,10 +123,12 @@ final class DemoSource: MeetingSource {
 
     var onChange: (() -> Void)?
     private let busy: Bool
+    private let evening: Bool
     private let start = Date().addingTimeInterval(65)
 
-    init(busy: Bool) {
+    init(busy: Bool, evening: Bool = false) {
         self.busy = busy
+        self.evening = evening
     }
 
     func requestAccess() async -> Bool { true }
@@ -142,6 +145,17 @@ final class DemoSource: MeetingSource {
                 joinURL: link.flatMap(URL.init(string:)))
         }
         let midnight = Calendar.current.startOfDay(for: start)
+        if evening {
+            // Spread over the part of today already gone.
+            let gone = Date().timeIntervalSince(midnight)
+            return [("Morning standup", 0.3), ("Weekly product sync", 0.6), ("Design review", 0.85)]
+                .map { title, fraction in
+                    let begins = midnight.addingTimeInterval(gone * fraction)
+                    return Meeting(
+                        id: title, title: title, start: begins,
+                        end: begins.addingTimeInterval(min(15 * 60, gone * 0.1)))
+                }
+        }
         var day = [
             Meeting(
                 id: "offsite", title: "Company offsite", start: midnight,

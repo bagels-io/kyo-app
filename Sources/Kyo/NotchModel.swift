@@ -24,12 +24,25 @@ struct NotchContent: Equatable {
     /// When set, the panel lists the day in place of the single row;
     /// `title` and `detail` become its heading.
     var agenda: [AgendaRow]?
+    /// A little picture above the day's list once there is nothing left to go to.
+    var scene: DayScene?
 
     /// Height of the content under the notch when the panel is open.
     var height: CGFloat {
         guard let agenda else { return NotchMetrics.rowHeight }
-        return AgendaRow.headerHeight + CGFloat(max(1, agenda.count)) * AgendaRow.height + 12
+        return AgendaRow.headerHeight + (scene == nil ? 0 : DayScene.height)
+            + CGFloat(max(1, agenda.count)) * AgendaRow.height + 12
     }
+}
+
+/// The sun on the horizon, drawn above the day's list.
+enum DayScene: Equatable {
+    /// Every meeting is over: the sun goes down.
+    case sunset
+    /// There were no meetings at all: the sun just sits there.
+    case horizon
+
+    static let height: CGFloat = 40
 }
 
 /// One line of the day's list.
@@ -115,11 +128,16 @@ final class NotchModel: ObservableObject {
     var onOpenRow: (String) -> Void = { _ in }
     /// The pill was clicked.
     var onTap: () -> Void = {}
+
+    /// Goes up by one each time the panel should wobble.
+    @Published var wobble = 0
 }
 
 enum Preferences {
     private static let defaults = UserDefaults.standard
+    /// Replaced by `soundLevel`; read once to carry an old "off" across.
     private static let lateSoundKey = "lateSound"
+    private static let soundLevelKey = "soundLevel"
     private static let leadMinutesKey = "leadMinutes"
     private static let snoozeSecondsKey = "snoozeSeconds"
     private static let hiddenCalendarsKey = "hiddenCalendars"
@@ -131,14 +149,22 @@ enum Preferences {
 
     static func registerDefaults() {
         defaults.register(defaults: [
-            lateSoundKey: true, leadMinutesKey: 5, snoozeSecondsKey: 120, quietInCallsKey: true,
+            leadMinutesKey: 5, snoozeSecondsKey: 120, quietInCallsKey: true,
         ])
     }
 
-    /// Play a sound when a meeting has started and nobody joined.
-    static var lateSound: Bool {
-        get { defaults.bool(forKey: lateSoundKey) }
-        set { defaults.set(newValue, forKey: lateSoundKey) }
+    /// Which sounds Kyo plays. Someone who had switched off the late sound,
+    /// back when it was the only one, keeps silence.
+    static var soundLevel: SoundLevel {
+        get {
+            if let stored = defaults.string(forKey: soundLevelKey),
+                let level = SoundLevel(rawValue: stored)
+            {
+                return level
+            }
+            return defaults.object(forKey: lateSoundKey) as? Bool == false ? .off : .all
+        }
+        set { defaults.set(newValue.rawValue, forKey: soundLevelKey) }
     }
 
     /// Remind with the pill, and never escalate, while the microphone is in use.

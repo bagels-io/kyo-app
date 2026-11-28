@@ -12,6 +12,8 @@ final class HoverTracker {
     /// Where hovering continues: whatever the panel currently covers.
     var stayZone: () -> CGRect = { .zero }
     var onChange: (Bool) -> Void = { _ in }
+    /// Every pointer movement, in screen coordinates.
+    var onMove: (CGPoint) -> Void = { _ in }
 
     /// How many pointer events have arrived; for checking the monitor works.
     private(set) var eventsSeen = 0
@@ -48,6 +50,7 @@ final class HoverTracker {
 
     private func pointerMoved() {
         eventsSeen += 1
+        onMove(NSEvent.mouseLocation)
         evaluate()
     }
 

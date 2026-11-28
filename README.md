@@ -17,9 +17,9 @@ grows out of the notch, counts down, and gives you one button to join the call.
 |---|---|
 | 1 hour before | The panel drops for a few seconds, then retracts |
 | 15 minutes before | A small pill beside the notch with the minutes to go |
-| 5 minutes before | The panel drops and stays, with an **Open** button for the call |
+| 5 minutes before | The panel drops and stays, with a soft chime and an **Open** button for the call |
 | Last 2 minutes | A live countdown |
-| At the start | Turns green |
+| At the start | Turns green, with one low tone |
 | 1 minute late, not joined | Turns red, pulses, and plays one sound |
 
 - **Open** joins the call. Standard Zoom and Teams join links open in their
@@ -27,12 +27,16 @@ grows out of the notch, counts down, and gives you one button to join the call.
   invited. A link to any other site names that site on the button, and is
   only offered for meetings you made or accepted, since anyone can send an
   invitation.
-- **Rest the pointer on the notch** to see everything on today.
+- **Rest the pointer on the notch** to see everything on today. Once the
+  day's meetings are over, the sun sets on the list.
 - **In a call already?** While a microphone is in use the reminder stays a
   quiet pill and never sounds.
 - **Snooze** or dismiss from the panel. Right-click it for settings: lead time,
-  snooze length, sound, which calendars count, and whether invitations you
-  have not answered are ignored.
+  snooze length, sounds (all, only when late, or off), which calendars count,
+  and whether invitations you have not answered are ignored.
+- The sounds are made by the app itself, not recordings: two rising notes
+  when the panel drops, a low tone at the start, two falling notes for snooze,
+  and a small pop on **Open**.
 - Works on any display: with no notch, the panel drops from the top centre of
   whichever screen the pointer is on.
 
@@ -101,6 +105,7 @@ swift test                                   # timing, labels, links, day list
 Scripts/build-app.sh                         # build/Kyo.app, without installing
 open build/Kyo.app --args --demo             # a made-up day, every phase in 90 seconds
 open build/Kyo.app --args --demo --busy      # the same, as if you were in a call
+open build/Kyo.app --args --demo --evening   # a day whose meetings are all over
 Scripts/release.sh                           # dist/Kyo-<version>.dmg for a release
 ```
 
@@ -110,7 +115,8 @@ way. It only works with `--demo`, so real meeting titles are never written out.
 
 - `Sources/KyoCore`: the rules, with no interface code. When each phase begins
   (`ReminderSchedule`), what the labels say (`TimeLabel`), the day's list
-  (`Agenda`), and finding and rewriting call links (`MeetingLinkFinder`,
+  (`Agenda`), the sounds (`Chime`), spotting a flick of the pointer
+  (`FlickDetector`), and finding and rewriting call links (`MeetingLinkFinder`,
   `NativeMeetingLink`, `InviteAccount`). All of it is covered by tests.
 - `Sources/Kyo`: the app. `ReminderController` turns the clock, the calendar
   and the pointer into what the panel shows; `NotchPanel` and `NotchView` draw
