@@ -138,28 +138,14 @@ struct NotchView: View {
             }
 
             if content.canSnooze {
-                roundButton("moon.zzz.fill", help: "Snooze", action: model.onSnooze)
+                RoundButton(symbol: "moon.zzz.fill", hint: content.snoozeHint, action: model.onSnooze)
             }
-            roundButton("xmark", help: "Dismiss", action: model.onDismiss)
+            RoundButton(symbol: "xmark", hint: content.dismissHint, action: model.onDismiss)
         }
         .padding(.horizontal, 20)
         .frame(height: NotchMetrics.rowHeight)
     }
 
-    private func roundButton(_ symbol: String, help: String, action: @escaping () -> Void)
-        -> some View
-    {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.55))
-                .frame(width: 22, height: 22)
-                .background(.white.opacity(0.12), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-    }
 
     // MARK: Today
 
@@ -173,7 +159,7 @@ struct NotchView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.5))
                 Spacer()
-                roundButton("xmark", help: "Dismiss", action: model.onDismiss)
+                RoundButton(symbol: "xmark", hint: heading.dismissHint, action: model.onDismiss)
             }
             .lineLimit(1)
             .frame(height: AgendaRow.headerHeight)
@@ -312,6 +298,49 @@ struct NotchView: View {
                         bright = true
                     }
                 }
+        }
+    }
+}
+
+/// A small round icon button that says what it does when the pointer rests
+/// on it. Drawn by the panel itself: Kyo is never the active app, and macOS
+/// shows its own tooltips only for the active app.
+private struct RoundButton: View {
+    let symbol: String
+    let hint: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.55))
+                .frame(width: 22, height: 22)
+                .background(.white.opacity(hovering ? 0.2 : 0.12), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(hint)
+        .onHover { inside in
+            // A short wait on the way in, so passing over does not flash it.
+            withAnimation(.easeOut(duration: 0.15).delay(inside ? 0.35 : 0)) { hovering = inside }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if hovering {
+                Text(hint)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 8)
+                    .frame(height: 17)
+                    .background(Color(white: 0.2), in: Capsule())
+                    // Just above the button, still inside the panel.
+                    .offset(y: -24)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
         }
     }
 }

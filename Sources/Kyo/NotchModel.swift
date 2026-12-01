@@ -21,6 +21,9 @@ struct NotchContent: Equatable {
     var compactText: String?
     /// Offer a snooze button beside ×.
     var canSnooze = false
+    /// What snooze and × do, shown when the pointer rests on them.
+    var snoozeHint = ""
+    var dismissHint = "Close"
     /// When set, the panel lists the day in place of the single row;
     /// `title` and `detail` become its heading.
     var agenda: [AgendaRow]?

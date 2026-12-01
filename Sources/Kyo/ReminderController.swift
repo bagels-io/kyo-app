@@ -329,7 +329,9 @@ final class ReminderController {
             tone: tone,
             actionLabel: reminder.phase == .headsUp ? nil : meeting.joinURL.map(openLabel),
             compactText: TimeLabel.pill(for: reminder.phase, meeting: meeting, at: now),
-            canSnooze: reminder.phase.stage == .main)
+            canSnooze: reminder.phase.stage == .main,
+            snoozeHint: ButtonHint.snooze(seconds: Preferences.snoozeSeconds),
+            dismissHint: ButtonHint.dismiss(reminder.phase, config: config))
     }
 
     /// The day at a glance: every event today, all-day ones included.
