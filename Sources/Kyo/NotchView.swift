@@ -89,6 +89,21 @@ struct NotchView: View {
         .background {
             if late { LateGlow(shape: shape) }
         }
+        // Outside the clip, so a hint can hang below the panel's edge.
+        .overlayPreferenceValue(HintKey.self) { hints in
+            GeometryReader { proxy in
+                ForEach(hints.indices, id: \.self) { index in
+                    let button = proxy[hints[index].bounds]
+                    HintBubble(text: hints[index].text)
+                        .frame(
+                            width: proxy.size.width, height: proxy.size.height,
+                            alignment: .topTrailing
+                        )
+                        .offset(x: button.maxX - proxy.size.width, y: button.maxY + 6)
+                }
+            }
+            .allowsHitTesting(false)
+        }
         .modifier(Wobble(trigger: model.wobble))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -302,6 +317,37 @@ struct NotchView: View {
     }
 }
 
+/// A button's hint and where the button is, passed up to the panel so the
+/// hint can be drawn below it without being clipped to the panel's outline.
+private struct HintAnchor {
+    let text: String
+    let bounds: Anchor<CGRect>
+}
+
+private struct HintKey: PreferenceKey {
+    static let defaultValue: [HintAnchor] = []
+    static func reduce(value: inout [HintAnchor], nextValue: () -> [HintAnchor]) {
+        value += nextValue()
+    }
+}
+
+private struct HintBubble: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 11)
+            .frame(height: 24)
+            .background(Color(white: 0.22), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
+            .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+    }
+}
+
 /// A small round icon button that says what it does when the pointer rests
 /// on it. Drawn by the panel itself: Kyo is never the active app, and macOS
 /// shows its own tooltips only for the active app.
@@ -310,6 +356,7 @@ private struct RoundButton: View {
     let hint: String
     let action: () -> Void
     @State private var hovering = false
+    @State private var waiting: Task<Void, Never>?
 
     var body: some View {
         Button(action: action) {
@@ -323,24 +370,19 @@ private struct RoundButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(hint)
         .onHover { inside in
-            // A short wait on the way in, so passing over does not flash it.
-            withAnimation(.easeOut(duration: 0.15).delay(inside ? 0.35 : 0)) { hovering = inside }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if hovering {
-                Text(hint)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, 8)
-                    .frame(height: 17)
-                    .background(Color(white: 0.2), in: Capsule())
-                    // Just above the button, still inside the panel.
-                    .offset(y: -24)
-                    .transition(.opacity)
-                    .allowsHitTesting(false)
+            waiting?.cancel()
+            guard inside else {
+                hovering = false
+                return
             }
+            // A short wait on the way in, so passing over does not flash it.
+            waiting = Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                if !Task.isCancelled { hovering = true }
+            }
+        }
+        .anchorPreference(key: HintKey.self, value: .bounds) { bounds in
+            hovering ? [HintAnchor(text: hint, bounds: bounds)] : []
         }
     }
 }
